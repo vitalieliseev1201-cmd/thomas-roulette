@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Roulette">
+<meta name="theme-color" content="#14120d">
+<meta name="description" content="Ein Wahrscheinlichkeitsspiel: sechs Kammern, eine Kugel, steigende Chance.">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" href="./icon-192.png">
+<title>Thomas Roulette</title>
+<style>
+  @font-face{
+    font-family:'Oswald';
+    src: url('./fonts/oswald-latin.woff2') format('woff2');
+    font-weight: 200 700;
+    font-style: normal;
+    font-display: swap;
+  }
+  @font-face{
+    font-family:'JetBrains Mono';
+    src: url('./fonts/jetbrainsmono-latin.woff2') format('woff2');
+    font-weight: 100 800;
+    font-style: normal;
+    font-display: swap;
+  }
+
+  :root{
+    --bg: #14120d;
+    --bg-panel: #1c1912;
+    --brass: #c9a227;
+    --brass-dim: #7a6520;
+    --bone: #e8e0cc;
+    --bone-dim: #8c8674;
+    --blood: #7d1f2a;
+    --blood-bright: #b8303f;
+  }
+
+  *{ box-sizing: border-box; }
+
+  html{ background: var(--bg); }
+
+  body{
+    margin:0;
+    min-height:100vh;
+    min-height:100dvh;
+    background:
+      radial-gradient(ellipse at 50% 0%, #221d13 0%, var(--bg) 60%);
+    color: var(--bone);
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding: calc(24px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
+             calc(24px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .frame{
+    width: 100%;
+    max-width: 460px;
+    border: 1px solid #3a331f;
+    background: var(--bg-panel);
+    box-shadow: 0 30px 80px rgba(0,0,0,0.6), inset 0 0 60px rgba(0,0,0,0.4);
+    padding: 32px 28px 28px;
+    position: relative;
+  }
+
+  .frame::before{
+    content:"";
+    position:absolute; inset:8px;
+    border: 1px solid rgba(201,162,39,0.15);
+    pointer-events:none;
+  }
+
+  .eyebrow{
+    font-size: 11px;
+    letter-spacing: 0.35em;
+    color: var(--brass-dim);
+    text-transform: uppercase;
+    text-align:center;
+    margin-bottom: 6px;
+  }
+
+  h1{
+    font-family: 'Oswald', 'Arial Narrow', sans-serif;
+    font-weight: 700;
+    font-size: clamp(24px, 7.5vw, 34px);
+    letter-spacing: 0.08em;
+    text-align:center;
+    margin: 0 0 10px;
+    color: var(--bone);
+    text-transform: uppercase;
+  }
+
+  /* Trommel */
+  .cylinder-wrap{
+    display:flex;
+    justify-content:center;
+    margin: 12px 0 22px;
+  }
+
+  .cylinder{
+    width: 220px;
+    height: 220px;
+    border-radius: 50%;
+    position: relative;
+    background: radial-gradient(circle at 40% 35%, #2a2418, #100e09 75%);
+    border: 3px solid #3a331f;
+    transition: transform 0.7s cubic-bezier(.2,.8,.2,1);
+  }
+
+  .chamber{
+    position:absolute;
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    background: #0c0a06;
+    border: 2px solid #47401f;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size: 10px;
+    color: var(--bone-dim);
+    transition: border-color .25s ease, background .25s ease, box-shadow .25s ease;
+  }
+
+  .chamber.spent{
+    border-color: var(--brass-dim);
+    background: #050403;
+  }
+
+  .chamber.current{
+    border-color: var(--brass);
+    box-shadow: 0 0 12px rgba(201,162,39,0.35);
+  }
+
+  .chamber.fired{
+    border-color: var(--blood-bright);
+    background: var(--blood);
+    box-shadow: 0 0 16px rgba(184,48,63,0.6);
+  }
+
+  .hub{
+    position:absolute;
+    top:50%; left:50%;
+    width: 60px; height:60px;
+    margin:-30px 0 0 -30px;
+    border-radius:50%;
+    background: radial-gradient(circle at 35% 30%, #3a331f, #0c0a06 70%);
+    border: 2px solid var(--brass-dim);
+  }
+
+  /* Werte */
+  .stats{
+    display:flex;
+    justify-content: space-between;
+    border-top: 1px solid #3a331f;
+    border-bottom: 1px solid #3a331f;
+    padding: 14px 4px;
+    margin-bottom: 22px;
+  }
+
+  .stat{
+    text-align:center;
+    flex:1;
+  }
+
+  .stat .label{
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    color: var(--bone-dim);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+
+  .stat .value{
+    font-family:'Oswald', 'Arial Narrow', sans-serif;
+    font-size: 22px;
+    font-weight: 600;
+    color: var(--brass);
+  }
+
+  .stat .value.danger{
+    color: var(--blood-bright);
+  }
+
+  /* Meldung */
+  .message{
+    min-height: 46px;
+    text-align:center;
+    font-size: 14px;
+    line-height:1.5;
+    margin-bottom: 20px;
+    color: var(--bone);
+  }
+
+  .message.hit{
+    color: var(--blood-bright);
+    font-weight:700;
+    letter-spacing: 0.05em;
+  }
+
+  .message.safe{
+    color: var(--brass);
+  }
+
+  button{
+    width:100%;
+    padding: 16px;
+    background: linear-gradient(180deg, #2a2418, #1c1912);
+    border: 1px solid var(--brass-dim);
+    color: var(--bone);
+    font-family:'Oswald', 'Arial Narrow', sans-serif;
+    font-size: 16px;
+    font-weight:600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background .2s ease, border-color .2s ease, color .2s ease;
+    touch-action: manipulation;
+  }
+
+  button:hover:not(:disabled){
+    background: linear-gradient(180deg, #3a331f, #241f14);
+    border-color: var(--brass);
+    color: var(--brass);
+  }
+
+  button:active:not(:disabled){
+    transform: translateY(1px);
+  }
+
+  button:disabled{
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  button.restart{
+    border-color: var(--blood-bright);
+    color: var(--blood-bright);
+  }
+
+  button.restart:hover{
+    background: rgba(125,31,42,0.15);
+  }
+
+  .footnote{
+    text-align:center;
+    font-size: 10px;
+    color: var(--bone-dim);
+    margin-top: 18px;
+    letter-spacing: 0.05em;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .cylinder{ transition: none; }
+    .chamber{ transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="frame">
+  <div class="eyebrow">Wahrscheinlichkeitsspiel</div>
+  <h1>Thomas Roulette</h1>
+
+  <div class="cylinder-wrap">
+    <div class="cylinder" id="cylinder">
+      <div class="hub"></div>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat">
+      <div class="label">Chance</div>
+      <div class="value" id="oddsValue">1 / 6</div>
+    </div>
+    <div class="stat">
+      <div class="label">Kammer</div>
+      <div class="value" id="roundValue">1</div>
+    </div>
+    <div class="stat">
+      <div class="label">Rekord</div>
+      <div class="value" id="bestValue">0</div>
+    </div>
+  </div>
+
+  <div class="message" id="message" role="status" aria-live="polite">Ziehe am Abzug, wenn du bereit bist.</div>
+
+  <button id="mainBtn">Abdrücken</button>
+
+  <div class="footnote">Simulation · keine reale Handlung</div>
+</div>
+
+<script>
+  const TOTAL_CHAMBERS = 6;
+  const SPIN_MS = 700;
+  const STORAGE_KEY = 'thomas-roulette:best';
+
+  // position = Index der Kammer, die als nächstes vor dem Lauf steht (0 … 5)
+  // bullet   = Index der geladenen Kammer, beim Laden einmalig gezogen
+  let position = 0;
+  let bullet = randomChamber();
+  let best = loadBest();
+  let over = false;
+
+  const cylinderEl = document.getElementById('cylinder');
+  const oddsEl = document.getElementById('oddsValue');
+  const roundEl = document.getElementById('roundValue');
+  const bestEl = document.getElementById('bestValue');
+  const messageEl = document.getElementById('message');
+  const btn = document.getElementById('mainBtn');
+
+  function randomChamber(){
+    // crypto statt Math.random, wo verfügbar — gleichverteilt über 0…5
+    if(window.crypto && window.crypto.getRandomValues){
+      const buf = new Uint32Array(1);
+      const limit = Math.floor(0xFFFFFFFF / TOTAL_CHAMBERS) * TOTAL_CHAMBERS;
+      let v;
+      do {
+        window.crypto.getRandomValues(buf);
+        v = buf[0];
+      } while (v >= limit);
+      return v % TOTAL_CHAMBERS;
+    }
+    return Math.floor(Math.random() * TOTAL_CHAMBERS);
+  }
+
+  function loadBest(){
+    try {
+      const v = parseInt(localStorage.getItem(STORAGE_KEY), 10);
+      return Number.isFinite(v) && v >= 0 ? v : 0;
+    } catch(e){
+      return 0; // Privatmodus o. ä. — Rekord bleibt dann nur für diese Sitzung
+    }
+  }
+
+  function saveBest(){
+    try { localStorage.setItem(STORAGE_KEY, String(best)); } catch(e){ /* egal */ }
+  }
+
+  function layoutChambers(){
+    cylinderEl.querySelectorAll('.chamber').forEach(c => c.remove());
+    const radius = 78;
+    for(let i = 0; i < TOTAL_CHAMBERS; i++){
+      const angle = (i / TOTAL_CHAMBERS) * 2 * Math.PI - Math.PI/2;
+      const chamber = document.createElement('div');
+      chamber.className = 'chamber';
+      chamber.style.left = (110 + radius * Math.cos(angle) - 20) + 'px';
+      chamber.style.top  = (110 + radius * Math.sin(angle) - 20) + 'px';
+      cylinderEl.appendChild(chamber);
+    }
+  }
+
+  function render(){
+    const remaining = TOTAL_CHAMBERS - position;
+
+    oddsEl.textContent = `1 / ${remaining}`;
+    oddsEl.classList.toggle('danger', remaining <= 2);
+    roundEl.textContent = Math.min(position + 1, TOTAL_CHAMBERS);
+    bestEl.textContent = best;
+
+    const chambers = cylinderEl.querySelectorAll('.chamber');
+    chambers.forEach((c, i) => {
+      c.classList.toggle('spent', i < position);
+      c.classList.toggle('current', i === position && !over);
+    });
+  }
+
+  function pullTrigger(){
+    if(over) return;
+
+    btn.disabled = true;
+    cylinderEl.style.transform = `rotate(${360 * 2 + Math.random() * 360}deg)`;
+
+    setTimeout(() => {
+      if(position === bullet){
+        over = true;
+        const survived = position; // alle Kammern davor waren leer
+        messageEl.textContent =
+          `Getroffen. Kammer ${position + 1} von ${TOTAL_CHAMBERS} — ` +
+          `${survived} Runde${survived === 1 ? '' : 'n'} überlebt.`;
+        messageEl.className = 'message hit';
+
+        cylinderEl.querySelectorAll('.chamber')[position].classList.add('fired');
+
+        btn.textContent = 'Neu laden';
+        btn.classList.add('restart');
+      } else {
+        position += 1;
+        const remaining = TOTAL_CHAMBERS - position;
+
+        if(position > best){
+          best = position;
+          saveBest();
+        }
+
+        messageEl.textContent = remaining === 1
+          ? 'Nur noch eine Kammer übrig. Die geladene. Der nächste Zug trifft sicher.'
+          : `Leer. Die Chance steigt auf 1 / ${remaining}.`;
+        messageEl.className = 'message safe';
+      }
+
+      btn.disabled = false;
+      render();
+    }, SPIN_MS);
+  }
+
+  function reset(){
+    position = 0;
+    bullet = randomChamber();
+    over = false;
+    layoutChambers();
+    cylinderEl.style.transform = 'rotate(0deg)';
+    messageEl.textContent = 'Ziehe am Abzug, wenn du bereit bist.';
+    messageEl.className = 'message';
+    btn.textContent = 'Abdrücken';
+    btn.classList.remove('restart');
+    render();
+  }
+
+  btn.addEventListener('click', () => over ? reset() : pullTrigger());
+
+  layoutChambers();
+  render();
+
+  if('serviceWorker' in navigator){
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => { /* offline-Modus dann eben nicht */ });
+    });
+  }
+</script>
+
+</body>
+</html>
